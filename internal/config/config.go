@@ -24,13 +24,18 @@ type Config struct {
 	AIModel              string
 }
 
+// GmailConfig menyimpan konfigurasi minimal untuk CLI otorisasi Gmail OAuth2.
+type GmailConfig struct {
+	CredentialsPath string
+	TokenPath       string
+}
+
 // Address mengembalikan alamat bind HTTP server dalam format host:port.
 func (c *Config) Address() string {
 	return fmt.Sprintf("%s:%s", c.ServerHost, c.ServerPort)
 }
 
-// Load membaca konfigurasi dari environment variable dan opsional file .env.
-func Load() (*Config, error) {
+func newViper() (*viper.Viper, error) {
 	v := viper.New()
 	v.SetConfigFile(".env")
 	v.SetConfigType("env")
@@ -49,6 +54,16 @@ func Load() (*Config, error) {
 		}
 	}
 
+	return v, nil
+}
+
+// Load membaca konfigurasi dari environment variable dan opsional file .env.
+func Load() (*Config, error) {
+	v, err := newViper()
+	if err != nil {
+		return nil, err
+	}
+
 	cfg := &Config{
 		ServerHost:           strings.TrimSpace(v.GetString("SERVER_HOST")),
 		ServerPort:           strings.TrimSpace(v.GetString("SERVER_PORT")),
@@ -64,6 +79,28 @@ func Load() (*Config, error) {
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
+	}
+
+	return cfg, nil
+}
+
+// LoadGmailConfig membaca konfigurasi path kredensial dan token Gmail tanpa memvalidasi API_KEY maupun DATABASE_URL.
+func LoadGmailConfig() (*GmailConfig, error) {
+	v, err := newViper()
+	if err != nil {
+		return nil, err
+	}
+
+	cfg := &GmailConfig{
+		CredentialsPath: strings.TrimSpace(v.GetString("GMAIL_CREDENTIALS_PATH")),
+		TokenPath:       strings.TrimSpace(v.GetString("GMAIL_TOKEN_PATH")),
+	}
+
+	if cfg.CredentialsPath == "" {
+		return nil, errors.New("GMAIL_CREDENTIALS_PATH wajib diisi")
+	}
+	if cfg.TokenPath == "" {
+		return nil, errors.New("GMAIL_TOKEN_PATH wajib diisi")
 	}
 
 	return cfg, nil
