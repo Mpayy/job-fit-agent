@@ -1,0 +1,19 @@
+# Binaries & build artifacts
+/bin/
+/job-fit-agent
+/gmailauth
+*.exe
+*.test
+*.out
+
+# Secrets & local config
+.env
+credentials.json
+token.json
+*credentials*.json
+*token*.json
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/

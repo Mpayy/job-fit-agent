@@ -1,0 +1,11 @@
+with-expecter: true
+dir: internal/mocks
+outpkg: mocks
+filename: "mock_{{.InterfaceName | snakecase}}.go"
+packages:
+  github.com/Mpayy/job-fit-agent/internal/platform/ai:
+    interfaces:
+      Client:
+  github.com/Mpayy/job-fit-agent/internal/platform/gmail:
+    interfaces:
+      Client:

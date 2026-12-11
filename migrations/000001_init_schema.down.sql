@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS jd_extractions;
+DROP TABLE IF EXISTS jobs;
