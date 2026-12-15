@@ -27,14 +27,18 @@ services:
     environment:
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 8080
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       API_KEY: ${API_KEY:-change-me-to-a-random-32-plus-char-secret}
       DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-job_fit_agent}?sslmode=disable
       GMAIL_CREDENTIALS_PATH: /app/secrets/credentials.json
       GMAIL_TOKEN_PATH: /app/secrets/token.json
-      GMAIL_ALERT_SENDER: ${GMAIL_ALERT_SENDER:-jobs-noreply@linkedin.com}
+      GMAIL_ALERT_SENDER: ${GMAIL_ALERT_SENDER:-jobs-noreply@linkedin.com,jobalerts-noreply@linkedin.com}
       AI_PROVIDER: ${AI_PROVIDER:-}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-}
+    volumes:
+      - ./credentials.json:/app/secrets/credentials.json:ro
+      - ./token.json:/app/secrets/token.json
     restart: unless-stopped
 
 volumes:

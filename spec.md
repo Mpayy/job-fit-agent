@@ -53,10 +53,10 @@ Atribut: teks JD asli, pengalaman minimal dalam bulan (opsional), bahasa utama (
 ## 6. Aturan Bisnis
 | ID | Aturan |
 |----|--------|
-| BR-01 | Sumber hanya email Gmail berstatus belum dibaca dari pengirim alert LinkedIn (alamat dikonfigurasi). Email lain tidak disentuh. |
+| BR-01 | Sumber hanya email Gmail berlabel job-alerts, berstatus belum dibaca dari pengirim alert LinkedIn (alamat dikonfigurasi). Email lain tidak disentuh. |
 | BR-02 | Satu email dipecah jadi lowongan satuan. Identitas lowongan adalah ID LinkedIn yang diambil dari link. |
 | BR-03 | URL disimpan dalam bentuk kanonik yang dibentuk ulang dari ID. Parameter pelacakan dari email dibuang. |
-| BR-04 | Judul yang mengandung kata utuh "senior" (tidak peka huruf besar/kecil) disaring. Ini aturan teks biasa tanpa AI. Kata lain seperti "Sr" atau "Lead" tidak disaring. |
+| BR-04 | Judul yang mengandung kata utuh "senior" (tidak peka huruf besar/kecil) disaring. Ini aturan teks biasa tanpa AI. Kata lain seperti "sr" (termasuk "sr.") dan "lead" ikut disaring (disimpan sebagai 'senior'). |
 | BR-05 | Lowongan yang disaring tetap disimpan beserta alasannya, supaya tidak dievaluasi ulang dan bisa diaudit. |
 | BR-06 | Lowongan yang ID-nya sudah ada tidak dimunculkan lagi, apa pun statusnya. |
 | BR-07 | Email ditandai sudah dibaca hanya setelah lowongannya tersimpan di database. |

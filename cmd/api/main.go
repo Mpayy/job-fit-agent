@@ -13,6 +13,7 @@ import (
 	"github.com/Mpayy/job-fit-agent/internal/config"
 	"github.com/Mpayy/job-fit-agent/internal/extraction"
 	"github.com/Mpayy/job-fit-agent/internal/jobs"
+	"github.com/Mpayy/job-fit-agent/internal/jobs/parser"
 	"github.com/Mpayy/job-fit-agent/internal/platform/ai"
 	"github.com/Mpayy/job-fit-agent/internal/platform/database"
 	"github.com/Mpayy/job-fit-agent/internal/platform/gmail"
@@ -20,14 +21,32 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func parseLogLevel(raw string) slog.Level {
+	switch raw {
+	case "debug":
+		return slog.LevelDebug
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	bootstrapLogger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
 	cfg, err := config.Load()
 	if err != nil {
-		logger.Error("gagal memuat konfigurasi", "error", err)
+		bootstrapLogger.Error("gagal memuat konfigurasi", "error", err)
 		os.Exit(1)
 	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: parseLogLevel(cfg.LogLevel),
+	}))
+	logger.Info("konfigurasi logger aktif", "log_level", parseLogLevel(cfg.LogLevel).String())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -41,8 +60,9 @@ func main() {
 	gmailClient := gmail.NewClient(cfg.GmailCredentialsPath, cfg.GmailTokenPath, cfg.GmailAlertSender, logger)
 	aiClient := ai.NewUnimplementedClient(logger)
 
+	alertParser := parser.NewLinkedInAlertParser(logger)
 	jobRepo := jobs.NewRepository(db, logger)
-	jobSvc := jobs.NewService(jobRepo, gmailClient, logger)
+	jobSvc := jobs.NewService(jobRepo, gmailClient, alertParser, logger)
 	jobHandler := jobs.NewHandler(jobSvc, logger)
 
 	extRepo := extraction.NewRepository(db, logger)
