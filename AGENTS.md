@@ -6,7 +6,7 @@ Aplikasi backend pribadi untuk membantu mencari kerja. Aplikasi membaca email no
 Dokumen sumber: `spec.md` (masalah, aturan bisnis BR-xx, edge case EC-xx) dan `design.md` (skema DB, kontrak API, auth, batas transaksi). Baca keduanya sebelum mengerjakan fitur yang dibahas di sana. Jika ada yang bertentangan dengan dokumen ini, tanya dulu.
 
 ### Lingkup MVP
-1. `POST /jobs/fetch`: baca email belum dibaca dari pengirim "Pemberitahuan Pekerjaan LinkedIn", pecah jadi lowongan satuan, saring, simpan, kembalikan lowongan baru, lalu tandai email sudah dibaca.
+1. `POST /jobs/fetch`: baca email belum dibaca dari pengirim "LinkedIn", dan "Pemberitahuan Pekerjaan LinkedIn", email tersebut sudah di beri label "job-alerts". pecah jadi lowongan satuan, saring, simpan, kembalikan lowongan baru, lalu tandai email sudah dibaca.
 2. `GET /jobs` dan `GET /jobs/:id`: lihat lowongan tersimpan.
 3. `POST /jobs/:id/extraction`: terima teks JD yang ditempel pengguna, panggil AI, simpan hasilnya.
 4. `GET /jobs/:id/extraction`: lihat hasil ekstraksi terbaru.
@@ -14,10 +14,10 @@ Dokumen sumber: `spec.md` (masalah, aturan bisnis BR-xx, edge case EC-xx) dan `d
 Kontrak lengkap (request, response, kode error) ada di `design.md`.
 
 ### Di Luar Lingkup (jangan dikerjakan kecuali diminta)
-Redis, RabbitMQ, MongoDB, bot Telegram, cron job, pencatat lamaran, frontend, login/JWT, scraping halaman lowongan dari link, dan pengirim email selain "Pemberitahuan Pekerjaan LinkedIn".
+Redis, RabbitMQ, MongoDB, bot Telegram, cron job, pencatat lamaran, frontend, login/JWT, scraping halaman lowongan dari link, dan pengirim email selain "LinkedIn dan Pemberitahuan Pekerjaan LinkedIn".
 
 ### Aturan Bisnis Kritis (ringkasan, rujukan lengkap di `spec.md`)
-- Judul yang mengandung kata utuh "senior" disaring dengan aturan teks biasa (tanpa AI). Lowongan yang disaring tetap disimpan beserta `filtered_reason` (BR-04, BR-05).
+- Judul yang mengandung kata utuh "senior", "sr", dan "lead" disaring dengan aturan teks biasa (tanpa AI). Lowongan yang disaring tetap disimpan beserta `filtered_reason` (BR-04, BR-05).
 - ID LinkedIn adalah identitas lowongan dan kunci unik. Yang sudah ada tidak dimunculkan lagi (BR-02, BR-06).
 - Email ditandai sudah dibaca hanya setelah lowongannya tersimpan. Email yang gagal diparse dibiarkan belum dibaca (BR-07, BR-08).
 - Ekstraksi: pengalaman dalam bulan, informasi yang tidak ada di JD adalah `null` (bukan 0), dan AI tidak boleh menebak (BR-10, BR-11).
@@ -72,6 +72,8 @@ internal/
     httpx/               # format respons sukses dan error bersama
   mocks/                 # hasil generate Mockery
 migrations/
+.dockerignore
+.gitignore
 .mockery.yml
 Dockerfile
 docker-compose.yml

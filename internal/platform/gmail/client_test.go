@@ -2,6 +2,7 @@ package gmail
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
 	gmailapi "google.golang.org/api/gmail/v1"
+	"google.golang.org/api/option"
 )
 
 type stubTokenSource struct {
@@ -356,4 +358,131 @@ func TestClient_TokenSource_AutoRefreshPersistsToFile(t *testing.T) {
 			assert.Equal(t, "valid-refresh-token", reloaded.RefreshToken)
 		})
 	}
+}
+
+func TestClient_BuildAlertQuery(t *testing.T) {
+	tests := []struct {
+		name   string
+		sender string
+		want   string
+	}{
+		{
+			name:   "satu sender",
+			sender: "jobs-noreply@linkedin.com",
+			want:   "label:job-alerts is:unread from:jobs-noreply@linkedin.com",
+		},
+		{
+			name:   "multi sender dipisahkan koma",
+			sender: "jobs-noreply@linkedin.com, jobalerts-noreply@linkedin.com",
+			want:   "label:job-alerts is:unread (from:jobs-noreply@linkedin.com OR from:jobalerts-noreply@linkedin.com)",
+		},
+		{
+			name:   "tanpa sender",
+			sender: "   ",
+			want:   "label:job-alerts is:unread",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := NewClient("", "", tc.sender, testLogger())
+			assert.Equal(t, tc.want, c.buildAlertQuery())
+		})
+	}
+}
+
+func TestClient_ListUnreadAlertsAndMarkAsRead(t *testing.T) {
+	htmlContent := "<html><body><a href='https://www.linkedin.com/jobs/view/123'>Go Dev</a></body></html>"
+	encodedHTML := base64.RawURLEncoding.EncodeToString([]byte(htmlContent))
+
+	var gotQuery string
+	var gotMaxResults string
+	var gotModifyBody map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/gmail/v1/users/me/messages":
+			gotQuery = r.URL.Query().Get("q")
+			gotMaxResults = r.URL.Query().Get("maxResults")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"messages": []map[string]any{
+					{"id": "msg-1"},
+				},
+				"nextPageToken": "next-page",
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/gmail/v1/users/me/messages/msg-1":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":           "msg-1",
+				"internalDate": "1765249920000",
+				"payload": map[string]any{
+					"mimeType": "multipart/alternative",
+					"headers": []map[string]any{
+						{"name": "From", "value": "LinkedIn <jobs-noreply@linkedin.com>"},
+						{"name": "Subject", "value": "Backend Engineer jobs"},
+					},
+					"parts": []map[string]any{
+						{
+							"mimeType": "text/plain",
+							"body":     map[string]any{"data": base64.RawURLEncoding.EncodeToString([]byte("plain"))},
+						},
+						{
+							"mimeType": "text/html",
+							"body":     map[string]any{"data": encodedHTML},
+						},
+					},
+				},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/gmail/v1/users/me/messages/msg-1/modify":
+			_ = json.NewDecoder(r.Body).Decode(&gotModifyBody)
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "msg-1"})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewClient("", "", "jobs-noreply@linkedin.com", testLogger())
+	client.serviceFn = func(ctx context.Context) (*gmailapi.Service, error) {
+		return gmailapi.NewService(ctx, option.WithHTTPClient(srv.Client()), option.WithEndpoint(srv.URL))
+	}
+
+	msgs, hasMore, err := client.ListUnreadAlerts(context.Background(), 15)
+	require.NoError(t, err)
+	assert.True(t, hasMore)
+	assert.Equal(t, "label:job-alerts is:unread from:jobs-noreply@linkedin.com", gotQuery)
+	assert.Equal(t, "15", gotMaxResults)
+	require.Len(t, msgs, 1)
+	assert.Equal(t, "msg-1", msgs[0].ID)
+	assert.Equal(t, "LinkedIn <jobs-noreply@linkedin.com>", msgs[0].From)
+	assert.Equal(t, "Backend Engineer jobs", msgs[0].Subject)
+	assert.Equal(t, htmlContent, msgs[0].HTMLBody)
+	assert.Equal(t, time.UnixMilli(1765249920000).UTC(), msgs[0].ReceivedAt)
+
+	err = client.MarkAsRead(context.Background(), "msg-1")
+	require.NoError(t, err)
+	assert.Equal(t, []any{"UNREAD"}, gotModifyBody["removeLabelIds"])
+}
+
+func TestClient_ListUnreadAlerts_UnauthorizedMapsToErrAuthRequired(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": map[string]any{
+				"code":    401,
+				"message": "Invalid Credentials",
+			},
+		})
+	}))
+	defer srv.Close()
+
+	client := NewClient("", "", "jobs-noreply@linkedin.com", testLogger())
+	client.serviceFn = func(ctx context.Context) (*gmailapi.Service, error) {
+		return gmailapi.NewService(ctx, option.WithHTTPClient(srv.Client()), option.WithEndpoint(srv.URL))
+	}
+
+	_, _, err := client.ListUnreadAlerts(context.Background(), 10)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrAuthRequired)
 }

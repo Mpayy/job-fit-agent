@@ -14,6 +14,7 @@ const minAPIKeyLength = 32
 type Config struct {
 	ServerHost           string
 	ServerPort           string
+	LogLevel             string
 	APIKey               string
 	DatabaseURL          string
 	GmailCredentialsPath string
@@ -43,6 +44,7 @@ func newViper() (*viper.Viper, error) {
 
 	v.SetDefault("SERVER_HOST", "127.0.0.1")
 	v.SetDefault("SERVER_PORT", "8080")
+	v.SetDefault("LOG_LEVEL", "info")
 	v.SetDefault("GMAIL_CREDENTIALS_PATH", "./credentials.json")
 	v.SetDefault("GMAIL_TOKEN_PATH", "./token.json")
 
@@ -67,6 +69,7 @@ func Load() (*Config, error) {
 	cfg := &Config{
 		ServerHost:           strings.TrimSpace(v.GetString("SERVER_HOST")),
 		ServerPort:           strings.TrimSpace(v.GetString("SERVER_PORT")),
+		LogLevel:             strings.ToLower(strings.TrimSpace(v.GetString("LOG_LEVEL"))),
 		APIKey:               strings.TrimSpace(v.GetString("API_KEY")),
 		DatabaseURL:          strings.TrimSpace(v.GetString("DATABASE_URL")),
 		GmailCredentialsPath: strings.TrimSpace(v.GetString("GMAIL_CREDENTIALS_PATH")),

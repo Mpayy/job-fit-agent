@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+credentials.json
+token.json
+*credentials*.json
+*token*.json
+bin/
+*.test
+*.out
+*.md

@@ -16,7 +16,7 @@ Semua waktu bertipe `TIMESTAMPTZ` dan disimpan dalam UTC. Skema hanya berubah le
 | `url` | TEXT | NOT NULL, bentuk kanonik `https://www.linkedin.com/jobs/view/<linkedin_job_id>` |
 | `source_email_id` | TEXT | NOT NULL, ID pesan Gmail |
 | `email_received_at` | TIMESTAMPTZ | NOT NULL |
-| `filtered_reason` | TEXT | NULL, CHECK IN (`'senior'`). NULL berarti ditampilkan |
+| `filtered_reason` | TEXT | NULL, CHECK IN (`'senior'`). NULL berarti ditampilkan dan filtered_reason senior juga dipakai sebagai kategori untuk kata senior, sr, dan lead.|
 | `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT now() |
 
 Index: UNIQUE `linkedin_job_id` (otomatis), dan `created_at DESC` untuk daftar.
@@ -198,10 +198,11 @@ Error: `400 INVALID_REQUEST`, `401 UNAUTHORIZED`, `404 JOB_NOT_FOUND`, `404 EXTR
 | Variabel | Fungsi |
 |----------|--------|
 | `API_KEY` | Kunci akses API |
+| `LOG_LEVEL` | level log yang ingin di tampilkan |
 | `DATABASE_URL` | Koneksi Postgres |
 | `GMAIL_CREDENTIALS_PATH` | Lokasi client secret OAuth |
 | `GMAIL_TOKEN_PATH` | Lokasi file token |
-| `GMAIL_ALERT_SENDER` | Alamat email pengirim alert LinkedIn |
+| `GMAIL_ALERT_SENDER` | Alamat email pengirim alert LinkedIn, dan mendukung beberapa alamat di pisahkan dengan koma |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | Konfigurasi penyedia AI (belum diputuskan) |
 
 ## 4. Batas Transaksi
@@ -213,10 +214,10 @@ Prinsip:
 
 ### Alur `POST /jobs/fetch`
 1. Ambil lock proses dengan `TryLock`. Gagal berarti `409 FETCH_IN_PROGRESS`.
-2. Gmail: daftar pesan `is:unread` dari `GMAIL_ALERT_SENDER`, maksimal `max_emails`. Jika masih ada sisa, `has_more: true`.
+2. Gmail: daftar pesan `label:job-alerts is:unread (from:... OR from:...)` dari `GMAIL_ALERT_SENDER`, maksimal `max_emails`. Jika masih ada sisa, `has_more: true`.
 3. Untuk tiap email, berurutan:
    1. Ambil isi dan parse jadi daftar lowongan (tanpa DB). Gagal atau nol lowongan: masukkan ke `skipped_emails`, biarkan belum dibaca, lanjut ke email berikutnya.
-   2. Terapkan filter "senior" di memori dan hilangkan ID ganda dalam email yang sama.
+   2. Terapkan filter "senior", "sr", dan "lead" di memori dan hilangkan ID ganda dalam email yang sama.
    3. **Transaksi:** `INSERT ... ON CONFLICT (linkedin_job_id) DO NOTHING RETURNING` untuk semua lowongan email itu, lalu `COMMIT`. Baris yang dikembalikan adalah yang benar-benar baru. Error database menghentikan run dengan `500 INTERNAL_ERROR`. Email yang sudah selesai sebelumnya tetap aman.
    4. Setelah commit: tandai email sudah dibaca. Gagal berarti tambahkan ke `warnings` dan lanjut.
 4. Lepas lock dan kembalikan respons.
