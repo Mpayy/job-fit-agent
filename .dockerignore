@@ -2,11 +2,13 @@
 .gitignore
 .env
 .env.*
+.mockery.yml
 credentials.json
 token.json
-*credentials*.json
-*token*.json
 bin/
+tmp/
+tasks/
+testdata/
 *.test
 *.out
 *.md
