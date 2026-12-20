@@ -5,22 +5,42 @@ on:
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: [main]
-
+    paths-ignore: ["**.md", "docs/**"]
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgers:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testdb
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d testdb"
+          --health-interval 5s 
+          --health-retries 
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >- 
+          --health-cmd "redis-cli ping" 
+          --health-interval 5s 
+          --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - run: go test ./...
-      - run: go build ./...
-
+      - env:
+          DB_DSN: postgres://postgres:postgres@localhost:5432/testdb?sslmode=disable
+          REDIS_ADDR: localhost:6379
+        run: go test -v -tags=integration ./test/integration/...
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
