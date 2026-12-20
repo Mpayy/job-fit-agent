@@ -10,7 +10,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      postgers:
+      postgres:
         image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: postgres
@@ -35,7 +35,7 @@ jobs:
       - run: go test ./...
       - env:
           DB_DSN: postgres://postgres:postgres@localhost:5432/testdb?sslmode=disable
-          REDIS_ADDR: localhost:6379
+          REDIS_ADDR: localhost:6380
         run: go test -v -tags=integration ./test/integration/...
   lint:
     runs-on: ubuntu-latest
